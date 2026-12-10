@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dealer Records</title>
+<meta name="claude:search" content="A record-keeping app for a small dealer of used vehicles and property. Add, search, filter and edit vehicles, properties and contacts with prices, status and notes, and export each list as a spreadsheet file. Similar to a simple inventory or CRM tracker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f6f5c">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1d2327;--mut:#6b7378;--line:#e2ded4;--acc:#1f6f5c;--accink:#fff;--warn:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181a;--card:#1f2326;--ink:#ecebe6;--mut:#9aa2a6;--line:#2f3539;--acc:#4cc2a4;--accink:#0d1a16;--warn:#ff8a80}}
+:root[data-theme="dark"]{--bg:#15181a;--card:#1f2326;--ink:#ecebe6;--mut:#9aa2a6;--line:#2f3539;--acc:#4cc2a4;--accink:#0d1a16;--warn:#ff8a80}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{flex:1;padding:10px 6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+.tab.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+.bar input{flex:2 1 160px;width:auto}.bar select{flex:1 1 110px;width:auto}
+button.b{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:9px 14px;cursor:pointer}
+button.p{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+button.d{color:var(--warn)}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;color:var(--mut)}
+.chip b{color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.t{font-weight:700}.m{color:var(--mut);font-size:14px}
+.pr{font-weight:700;white-space:nowrap}
+.st{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--acc);color:var(--acc)}
+.st.s2{border-color:var(--mut);color:var(--mut)}
+.det{margin-top:8px;font-size:14px;display:grid;gap:2px}
+.act{display:flex;gap:8px;margin-top:10px}
+.act button{padding:6px 12px;font-size:14px}
+.form{background:var(--card);border:2px solid var(--acc);border-radius:12px;padding:14px;margin-bottom:14px}
+.form label{display:block;font-size:13px;color:var(--mut);margin:10px 0 3px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:520px){.g{grid-template-columns:1fr}}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+.note{font-size:13px;color:var(--mut);margin-top:14px}
+.ph{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.th{position:relative}.th img{width:72px;height:72px;object-fit:cover;border-radius:8px;display:block}.x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--warn);color:#fff;cursor:pointer;line-height:1}
+.strip{display:flex;gap:6px;overflow-x:auto;margin-top:10px}.strip img{height:84px;border-radius:8px;cursor:pointer;flex:none}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}.lb img{max-width:100%;max-height:100%;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>📒 Dealer Records</h1>
+<div class="tabs" id="tabs"></div>
+<div id="app"></div>
+<div class="note" id="note"></div>
+</div>
+<script>
+const CFG={
+vehicles:{label:'🚗 Vehicles',noun:'vehicle',st:['In stock','Booked','Sold'],f:[
+['name','Make & model','text'],['year','Year','number'],['reg','Registration no.','text'],['km','KM driven','number'],
+['buy','Bought for (₹)','number'],['ask','Asking price (₹)','number'],['seller','Seller name & phone','text'],['buyer','Buyer name & phone','text'],['notes','Notes (papers, condition…)','area']],
+title:d=>d.name+(d.year?' ('+d.year+')':''),sub:d=>[d.reg,d.km?Number(d.km).toLocaleString('en-IN')+' km':''].filter(Boolean).join(' · ')},
+properties:{label:'🏠 Properties',noun:'property',st:['Available','Negotiating','Sold'],f:[
+['name','Title','text'],['type','Type','select',['Plot','Flat','House','Shop','Farm land','Other']],['loc','Location','text'],['area','Area (sq ft)','number'],
+['ask','Asking price (₹)','number'],['commission','Commission (₹)','number'],['seller','Owner name & phone','text'],['buyer','Buyer name & phone','text'],['notes','Notes (documents, 7/12, etc.)','area']],
+title:d=>d.name,sub:d=>[d.type,d.loc,d.area?d.area+' sq ft':''].filter(Boolean).join(' · ')},
+contacts:{label:'👥 Contacts',noun:'contact',st:['Buyer','Seller','Both'],f:[
+['name','Name','text'],['phone','Phone','text'],['interest','Looking for / selling','text'],['notes','Notes','area']],
+title:d=>d.name,sub:d=>d.phone||''}
+};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'₹ '+Number(n).toLocaleString('en-IN');
+let data={vehicles:[],properties:[],contacts:[]},tab='vehicles',q='',flt='',edit=null,delId=null,db=null,uid='',assets=null;
+const note=document.getElementById('note');
+
+function loadLocal(){try{const s=JSON.parse(localStorage.getItem('dealer')||'null');if(s)data=Object.assign(data,s)}catch(e){}}
+function saveLocal(){try{localStorage.setItem('dealer',JSON.stringify(data))}catch(e){}}
+
+async function init(){
+  render();
+  try{
+    if(typeof claude==='undefined')throw 0;
+    db=await claude.use('db');
+    if(!db)throw 0;
+    try{assets=await claude.use('assets');if(edit)render()}catch(e){assets=null}
+    for(const t of Object.keys(CFG)){
+      db.collection(t).onSnapshot(s=>{data[t]=s.docs.map(d=>Object.assign({id:d.id},d.data()));render()},()=>{});
+    }
+    note.textContent='Records are saved online and stay in sync on every device you open this page on.';
+  }catch(e){
+    db=null;loadLocal();render();
+    note.textContent='Records are saved only in this browser on this device. Clear browser data and they are lost, so use Export to keep a backup.';
+  }
+}
+
+async function put(t,id,obj){
+  if(db){try{await db.collection(t).doc(id).set(obj)}catch(e){alert&&0;note.textContent='Could not save. Please try again.'}}
+  else{data[t]=data[t].filter(x=>x.id!==id).concat([Object.assign({id},obj)]);saveLocal();render()}
+}
+async function del(t,id){
+  if(db){try{await db.collection(t).doc(id).delete()}catch(e){}}
+  else{data[t]=data[t].filter(x=>x.id!==id);saveLocal();render()}
+}
+
+function field(f,v){
+  const [k,l,ty,opts]=f;let inp;
+  if(ty==='area')inp=`<textarea id="f_${k}" rows="3">${esc(v)}</textarea>`;
+  else if(ty==='select')inp=`<select id="f_${k}">${opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  else inp=`<input id="f_${k}" type="${ty==='number'?'number':'text'}" inputmode="${ty==='number'?'decimal':'text'}" value="${esc(v)}">`;
+  return `<div><label for="f_${k}">${esc(l)}</label>${inp}</div>`;
+}
+
+function formHtml(){
+  const c=CFG[tab],d=edit.d;
+  const stLabel=tab==='contacts'?'Type':'Status';
+  return `<div class="form"><b>${edit.id?'Edit':'Add'} ${c.noun}</b><div class="g">
+  ${c.f.filter(f=>f[2]!=='area').map(f=>field(f,d[f[0]])).join('')}
+  <div><label for="f_status">${stLabel}</label><select id="f_status">${c.st.map(s=>`<option${s===(d.status||c.st[0])?' selected':''}>${s}</option>`).join('')}</select></div>
+  </div>${c.f.filter(f=>f[2]==='area').map(f=>field(f,d[f[0]])).join('')}
+  ${photoHtml()}<div class="act"><button class="b p" onclick="save()">Save</button><button class="b" onclick="edit=null;render()">Cancel</button></div></div>`;
+}
+
+function save(){
+  const c=CFG[tab],o={};
+  c.f.forEach(f=>{o[f[0]]=document.getElementById('f_'+f[0]).value.trim()});
+  o.status=document.getElementById('f_status').value;
+  if(!o.name){document.getElementById('f_name').focus();return}
+  o.updated=Date.now();o.photos=edit.photos;
+  const id=edit.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  edit=null;put(tab,id,o);if(db)render();
+}
+
+function render(){
+  if(edit&&document.getElementById('f_status'))grab();
+  const c=CFG[tab],all=data[tab];
+  document.getElementById('tabs').innerHTML=Object.keys(CFG).map(t=>`<button class="tab${t===tab?' on':''}" onclick="tab='${t}';q='';flt='';edit=null;render()">${CFG[t].label} <small>(${data[t].length})</small></button>`).join('');
+  const list=all.filter(d=>(!flt||d.status===flt)&&(!q||JSON.stringify(d).toLowerCase().includes(q.toLowerCase()))).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  const counts=c.st.map(s=>`<span class="chip">${esc(s)}: <b>${all.filter(d=>d.status===s).length}</b></span>`).join('');
+  const open=tab==='contacts'?0:all.filter(d=>d.status!==c.st[2]&&d.ask).reduce((a,d)=>a+Number(d.ask),0);
+  const comm=tab==='properties'?all.reduce((a,d)=>a+(Number(d.commission)||0),0):0;
+  const extra=(open?`<span class="chip">Unsold value: <b>${money(open)}</b></span>`:'')+(comm?`<span class="chip">Commission noted: <b>${money(comm)}</b></span>`:'');
+  const cards=list.map(d=>{
+    const rows=c.f.filter(f=>!['name','notes'].includes(f[0])&&d[f[0]]&&!['year','reg','km','type','loc','area'].includes(f[0])||f[0]==='notes'&&d.notes).map(f=>{
+      const v=['buy','ask','commission'].includes(f[0])?money(d[f[0]]):d[f[0]];
+      return `<div><span class="m">${esc(f[1])}:</span> ${esc(v)}</div>`}).join('');
+    const sold=d.status===c.st[2];
+    return `<div class="card"><div class="row"><div><div class="t">${esc(c.title(d))}</div><div class="m">${esc(c.sub(d))}</div></div>
+    <div style="text-align:right">${d.ask&&tab!=='contacts'?`<div class="pr">${money(d.ask)}</div>`:''}<span class="st${sold?' s2':''}">${esc(d.status||'')}</span></div></div>
+    ${thumbs(d)}<div class="det">${rows}</div>
+    <div class="act"><button class="b" onclick="startEdit('${d.id}')">Edit</button>
+    <button class="b d" onclick="askDel('${d.id}')">${delId===d.id?'Tap again to delete':'Delete'}</button></div></div>`}).join('');
+  document.getElementById('app').innerHTML=`
+   <div class="bar"><input id="q" placeholder="Search ${c.noun}s…" value="${esc(q)}" oninput="q=this.value;renderList()">
+   <select onchange="flt=this.value;render()"><option value="">All</option>${c.st.map(s=>`<option${s===flt?' selected':''}>${s}</option>`).join('')}</select>
+   <button class="b p" onclick="startEdit()">+ Add</button><button class="b" onclick="exportCsv()">Export</button></div>
+   ${edit?formHtml():''}
+   <div class="sum">${counts}${extra}</div>
+   <div id="list">${cards||`<div class="empty">No ${c.noun}s here yet. Tap “+ Add” to enter the first one.</div>`}</div>`;
+  if(document.activeElement===document.body&&q){const i=document.getElementById('q');i.focus();i.setSelectionRange(q.length,q.length)}
+}
+function renderList(){const p=q;render();const i=document.getElementById('q');i.focus();i.setSelectionRange(p.length,p.length)}
+function startEdit(id){delId=null;const d0=id?data[tab].find(x=>x.id===id)||{}:{};edit={id:id||null,d:Object.assign({},d0),photos:(d0.photos||[]).filter(okId)};render();window.scrollTo({top:0,behavior:'smooth'})}
+function askDel(id){if(delId===id){delId=null;del(tab,id)}else{delId=id;render();setTimeout(()=>{if(delId===id){delId=null;render()}},3500)}}
+
+async function exportCsv(){
+  const c=CFG[tab],cols=c.f.map(f=>f[0]).concat('status');
+  const head=c.f.map(f=>f[1]).concat(tab==='contacts'?'Type':'Status');
+  const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const csv='\ufeff'+[head.map(cell).join(',')].concat(data[tab].map(d=>cols.map(k=>cell(d[k])).join(','))).join('\n');
+  try{const dl=await claude.use('downloads');if(dl){await dl.save({filename:tab+'.csv',data:csv});return}}catch(e){}
+  note.textContent='Export is not available in this view.';
+}
+const okId=id=>/^[0-9a-f]{32}$/.test(id);
+function grab(){const c=CFG[tab];c.f.forEach(f=>{const e=document.getElementById('f_'+f[0]);if(e)edit.d[f[0]]=e.value});const s=document.getElementById('f_status');if(s)edit.d.status=s.value}
+function photoHtml(){
+  if(tab==='contacts')return '';
+  if(!assets)return '<div class="note">Photos need online saving, which is not available in this view.</div>';
+  return `<label>Photos</label><div class="ph">${edit.photos.map((id,i)=>`<div class="th"><img src="/_blob/${id}" alt=""><button class="x" onclick="rmPhoto(${i})">×</button></div>`).join('')}</div><input type="file" accept="image/*" multiple onchange="addPhotos(this)"><div class="m" id="pmsg"></div>`;
+}
+function thumbs(d){const p=(d.photos||[]).filter(okId);return p.length?`<div class="strip">${p.map(id=>`<img src="/_blob/${id}" alt="Photo" onclick="showPhoto('${id}')">`).join('')}</div>`:''}
+function showPhoto(id){const o=document.createElement('div');o.className='lb';o.onclick=()=>o.remove();const i=document.createElement('img');i.src='/_blob/'+id;o.appendChild(i);document.body.appendChild(o)}
+function rmPhoto(i){grab();edit.photos.splice(i,1);render()}
+async function shrink(file){
+  const b=await createImageBitmap(file),s=Math.min(1,1280/Math.max(b.width,b.height));
+  const cv=document.createElement('canvas');cv.width=Math.round(b.width*s);cv.height=Math.round(b.height*s);
+  cv.getContext('2d').drawImage(b,0,0,cv.width,cv.height);
+  return new Promise(r=>cv.toBlob(r,'image/jpeg',0.8));
+}
+async function addPhotos(inp){
+  grab();const files=[...inp.files],msg=t=>{const e=document.getElementById('pmsg');if(e)e.textContent=t};
+  let bad=0;
+  for(let n=0;n<files.length;n++){
+    msg('Uploading '+(n+1)+' of '+files.length+'…');
+    try{const r=await assets.upload(await shrink(files[n]));edit.photos.push(r.id)}catch(e){bad++}
+  }
+  render();if(bad)document.getElementById('pmsg').textContent=bad+' photo(s) could not be uploaded.';
+}
+init();
+</script>
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {})); }</script>
+</body>
+</html>
